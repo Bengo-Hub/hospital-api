@@ -134,12 +134,7 @@ func (s *Service) registerPatient(ctx context.Context, tenantID uuid.UUID, req R
 		return nil, fmt.Errorf("patients: create patient: %w", err)
 	}
 
-	if pubErr := events.Publish(ctx, tx.OutboxEvent, tenantID, p.ID.String(), events.EventPatientCreated, map[string]any{
-		"patient_id": p.ID.String(),
-		"mrn":        p.Mrn,
-		"full_name":  p.FullName,
-		"outlet_id":  p.OutletID.String(),
-	}); pubErr != nil {
+	if pubErr := events.Publish(ctx, tx.OutboxEvent, tenantID, p.ID.String(), events.EventPatientCreated, patientCreatedPayload(p)); pubErr != nil {
 		s.log.Warn("publish patient.created failed", zap.Error(pubErr))
 	}
 
@@ -147,6 +142,23 @@ func (s *Service) registerPatient(ctx context.Context, tenantID uuid.UUID, req R
 		return nil, fmt.Errorf("patients: commit registration: %w", err)
 	}
 	return p, nil
+}
+
+// patientCreatedPayload is the hospital.patient.created payload: ids only, never the name, phone,
+// email or anything clinical. A patient linked to the CRM also carries crm_contact_id; anyone who
+// needs the name reads it from hospital-api or the CRM. Registration publishes inside the save
+// transaction and links to the CRM after it commits, so a newly registered patient is usually
+// unlinked here.
+func patientCreatedPayload(p *ent.Patient) map[string]any {
+	payload := map[string]any{
+		"patient_id": p.ID.String(),
+		"mrn":        p.Mrn,
+		"outlet_id":  p.OutletID.String(),
+	}
+	if p.CrmContactID != nil && *p.CrmContactID != uuid.Nil {
+		payload["crm_contact_id"] = p.CrmContactID.String()
+	}
+	return payload
 }
 
 // GetPatient fetches a patient by ID, tenant-scoped.

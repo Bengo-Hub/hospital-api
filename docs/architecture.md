@@ -625,3 +625,6 @@ follow-up section.
   a proposed `pacu_stay` entity, and a proposed `operative_note` entity) — all proposed-only, none of
   it built. `erd.md` and `integrations.md` carry the corresponding field-level and integration-level
   detail.
+- **2026-11-12** — `tenant.Syncer.SyncTenant` now writes auth's slug on the update-by-id path too, not
+  only on create, so a tenant renamed in auth (same UUID, new slug) moves the local `tenants` row. A
+  slug another local row already holds is left alone and logged.
