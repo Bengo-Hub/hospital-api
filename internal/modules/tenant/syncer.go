@@ -18,6 +18,7 @@ import (
 
 	authclient "github.com/Bengo-Hub/shared-auth-client"
 	"github.com/bengobox/hospital-service/internal/ent"
+	enoutlet "github.com/bengobox/hospital-service/internal/ent/outlet"
 	enttenant "github.com/bengobox/hospital-service/internal/ent/tenant"
 	"github.com/bengobox/hospital-service/internal/modules/refdata"
 	"github.com/bengobox/hospital-service/internal/platform/subscriptions"
@@ -524,7 +525,10 @@ func (s *Syncer) SyncOutlets(ctx context.Context, tenantID uuid.UUID, tenantSlug
 		// a later sync instead of freezing at whatever the row looked like on first creation.
 		// Found live: facility_type synced as NULL for demo-chemist because DoNothing() made
 		// this upsert a permanent no-op on the already-existing row from an earlier sync.
-		if err := q.OnConflict().UpdateNewValues().Exec(ctx); err != nil {
+		// The conflict target must be named: Postgres refuses ON CONFLICT DO UPDATE without one
+		// (SQLSTATE 42601), which failed every outlet upsert, new outlets included, from
+		// 2 September to 24 December 2026.
+		if err := q.OnConflictColumns(enoutlet.FieldID).UpdateNewValues().Exec(ctx); err != nil {
 			log.Printf("  [outlet-sync] upsert outlet %s (%s): %v", item.Code, outletID, err)
 			continue
 		}
